@@ -167,6 +167,21 @@ export function formatCompleteBrief(brief, viewMode = 'client') {
     formatAssumptionsSection(brief),
   ];
 
+  if (brief.projectMap?.pages?.length) {
+    sections.push('', divider, 'VISUAL PROJECT MAP (SITEMAP & USER FLOW)');
+    brief.projectMap.pages.forEach((p, idx) => {
+      sections.push(
+        `${idx + 1}. ${p.name} [${p.status === 'confirmed' ? 'Confirmed' : 'Suggested'}] — ${p.purpose}`
+      );
+    });
+    if (brief.projectMap.userFlow?.length) {
+      sections.push('', 'User Journey:');
+      brief.projectMap.userFlow.forEach((s, idx) => {
+        sections.push(`  ${idx + 1}. ${s.from} -> ${s.to}: ${s.action}`);
+      });
+    }
+  }
+
   if (viewMode === 'developer' && brief.technicalConsiderations?.length) {
     sections.push('', divider, 'TECHNICAL CONSIDERATIONS (DEVELOPER VIEW)');
     brief.technicalConsiderations.forEach((t, idx) => {

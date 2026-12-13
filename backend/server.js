@@ -9,8 +9,11 @@ import rateLimit from 'express-rate-limit';
 
 import analysisRoutes from './routes/analysisRoutes.js';
 import discoveryRoutes from './routes/discoveryRoutes.js';
+import briefRoutes from './routes/briefRoutes.js';
+import ingestRoutes from './routes/ingestRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { getConfiguredModel } from './services/geminiService.js';
+import { getStorageMode } from './services/briefStoreService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,12 +49,13 @@ app.use(
       }
       return callback(new Error('Origin not allowed by CORS'));
     },
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type'],
   })
 );
 
-// Strict JSON body size limit to prevent oversized payloads
+// JSON body size limit: allows saving full briefs on /api/briefs while keeping AI endpoints tight
+app.use('/api/briefs', express.json({ limit: '256kb' }));
 app.use(express.json({ limit: '32kb' }));
 
 // Gentle rate limiting on AI endpoints
@@ -76,13 +80,16 @@ app.get('/api/health', (_req, res) => {
     status: 'ok',
     aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     model: getConfiguredModel(),
-    storage: 'stateless (no database)',
+    storage: 'stateless by default (opt-in share links)',
+    shareStorage: getStorageMode(),
   });
 });
 
 // Core REST API endpoints
 app.use('/api/analyse', analysisRoutes);
 app.use('/api/discovery', discoveryRoutes);
+app.use('/api/briefs', briefRoutes);
+app.use('/api/ingest', ingestRoutes);
 
 // 404 handler for unknown API routes
 app.use('/api', (_req, res) => {

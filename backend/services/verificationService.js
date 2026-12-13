@@ -361,6 +361,52 @@ export function verifyAndEnrichAnalysis(rawAnalysis, originalRequest) {
     ...item,
   }));
 
+  // 8. Build verified/fallback Visual Project Map (pages + userFlow)
+  const rawPages = rawAnalysis.projectMap?.pages || [];
+  const rawFlow = rawAnalysis.projectMap?.userFlow || [];
+
+  const normalizedPages = (
+    rawPages.length > 0
+      ? rawPages
+      : [
+          {
+            name: 'Home / Overview',
+            purpose: 'Introduces the project and guides visitors to the main action.',
+            keyElements: ['Hero section', 'Main navigation', 'Primary call to action'],
+            status: 'suggested',
+          },
+          ...deliverablesWithIds.slice(0, 3).map((d) => ({
+            name: d.name,
+            purpose: d.simpleExplanation,
+            keyElements: [d.source === 'requested' ? 'Client-requested view' : 'Suggested screen'],
+            status: d.source === 'requested' ? 'confirmed' : 'suggested',
+          })),
+        ]
+  ).map((page, idx) => ({
+    id: `page-${idx + 1}`,
+    name: page.name,
+    purpose: page.purpose,
+    keyElements: Array.isArray(page.keyElements) ? page.keyElements.slice(0, 4) : [],
+    status:
+      page.status === 'confirmed' && confirmedWithIds.length > 0 ? 'confirmed' : 'suggested',
+  }));
+
+  const normalizedFlow = (
+    rawFlow.length > 0
+      ? rawFlow
+      : normalizedPages.slice(0, -1).map((page, idx) => ({
+          from: page.name,
+          to: normalizedPages[idx + 1].name,
+          action: 'Continues to next step',
+        }))
+  ).map((step, idx) => ({
+    id: `flow-${idx + 1}`,
+    step: idx + 1,
+    from: step.from,
+    to: step.to,
+    action: step.action,
+  }));
+
   return {
     projectTitle: rawAnalysis.projectTitle,
     projectCategory: rawAnalysis.projectCategory,
@@ -376,6 +422,10 @@ export function verifyAndEnrichAnalysis(rawAnalysis, originalRequest) {
     assumptionsAndDecisions: assumptionsWithIds,
     contradictions: contradictionsWithIds,
     technicalConsiderations: techWithIds,
+    projectMap: {
+      pages: normalizedPages,
+      userFlow: normalizedFlow,
+    },
     verificationSummary: {
       verifiedConfirmedCount: confirmedWithIds.length,
       verifiedUnclearCount,

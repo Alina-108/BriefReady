@@ -10,10 +10,12 @@ frontend/node_modules/
 backend/.env
 frontend/.env
 
-# Build outputs
+# Build outputs & local fallback storage
 frontend/dist/
 dist/
 build/
+backend/.data/
+*.pdf
 
 # Logs & OS files
 *.log

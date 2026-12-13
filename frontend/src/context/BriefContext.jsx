@@ -1,13 +1,54 @@
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 
 const BriefContext = createContext(null);
+const SESSION_KEY = 'briefready_session_v3';
+
+export const INITIAL_SIGN_OFF = () => ({
+  client: { signed: false, name: '', note: '', signedAt: null },
+  developer: { signed: false, name: '', note: '', signedAt: null },
+});
+
+function loadTabSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 export function BriefProvider({ children }) {
-  // In-memory session state only (no database / persistent storage of client requests)
-  const [brief, setBrief] = useState(null);
-  const [viewMode, setViewMode] = useState('client'); // 'client' | 'developer'
-  const [analyserInput, setAnalyserInput] = useState('');
+  // Tab-local sessionStorage survives accidental page refreshes (F5) while staying private
+  // (automatically cleared when the tab closes; server persistence is strictly opt-in via Share Links)
+  const initial = loadTabSession();
+
+  const [brief, setBrief] = useState(initial?.brief || null);
+  const [previousBrief, setPreviousBrief] = useState(initial?.previousBrief || null);
+  const [shareMeta, setShareMeta] = useState(initial?.shareMeta || null);
+  const [signOff, setSignOff] = useState(initial?.signOff || INITIAL_SIGN_OFF);
+  const [viewMode, setViewMode] = useState(initial?.viewMode || 'client'); // 'client' | 'developer'
+  const [analyserInput, setAnalyserInput] = useState(initial?.analyserInput || '');
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({
+          brief,
+          previousBrief,
+          shareMeta,
+          signOff,
+          viewMode,
+          analyserInput,
+        })
+      );
+    } catch {
+      // Non-fatal if sessionStorage is unavailable or full
+    }
+  }, [brief, previousBrief, shareMeta, signOff, viewMode, analyserInput]);
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
@@ -17,6 +58,34 @@ export function BriefProvider({ children }) {
   }, []);
 
   const dismissToast = useCallback(() => setToast(null), []);
+
+  const startFreshBrief = useCallback((newBrief) => {
+    setBrief(newBrief);
+    setPreviousBrief(null);
+    setShareMeta(null);
+    setSignOff(INITIAL_SIGN_OFF());
+  }, []);
+
+  const applyUpdatedBrief = useCallback((updatedBrief) => {
+    setBrief((current) => {
+      if (current) {
+        setPreviousBrief(current);
+      }
+      return updatedBrief;
+    });
+  }, []);
+
+  const hydrateSharedRecord = useCallback((record) => {
+    setBrief(record.brief || null);
+    setPreviousBrief(record.previousBrief || null);
+    setSignOff(record.signOff || INITIAL_SIGN_OFF());
+    setShareMeta({
+      token: record.token,
+      expiresAt: record.expiresAt,
+      updatedAt: record.updatedAt,
+      storageMode: record.storageMode,
+    });
+  }, []);
 
   const copyText = useCallback(
     async (text, successMessage = 'Copied to clipboard!') => {
@@ -87,6 +156,15 @@ export function BriefProvider({ children }) {
       value={{
         brief,
         setBrief,
+        previousBrief,
+        setPreviousBrief,
+        shareMeta,
+        setShareMeta,
+        signOff,
+        setSignOff,
+        startFreshBrief,
+        applyUpdatedBrief,
+        hydrateSharedRecord,
         viewMode,
         setViewMode,
         analyserInput,

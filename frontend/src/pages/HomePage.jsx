@@ -63,14 +63,14 @@ export default function HomePage() {
             </h2>
 
             <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
-              Paste what your client told you. We&apos;ll help you understand exactly what they want
-              and what still needs an answer.
+              Paste a client message, upload a PDF or Word brief, or pull benchmarks from a
+              reference website URL.
             </p>
 
             <ul className="mt-4 space-y-1.5 text-xs text-ink-muted">
               <li>• Separates clear wants, vague wording, and missing decisions</li>
-              <li>• Links every confirmed item to the client&apos;s exact words</li>
-              <li>• Generates priority questions and an editable brief</li>
+              <li>• Verifies every confirmed item against the client&apos;s exact words</li>
+              <li>• Generates a visual sitemap, shareable sign-off link, and PDF export</li>
             </ul>
           </div>
 
@@ -100,7 +100,7 @@ export default function HomePage() {
 
             <ul className="mt-4 space-y-1.5 text-xs text-ink-muted">
               <li>• No technical knowledge needed — everything explained in simple terms</li>
-              <li>• &ldquo;I&apos;m not sure&rdquo; help and examples on every step</li>
+              <li>• Live visual style previews &amp; &ldquo;I&apos;m not sure&rdquo; examples on every step</li>
               <li>• Optional feature ideas you can accept, edit, or skip</li>
             </ul>
           </div>
@@ -154,21 +154,24 @@ export default function HomePage() {
 
           <div className="rounded-2xl border border-slate-200/70 bg-white p-5">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
-              3. Private &amp; editable
+              3. Visual, shareable &amp; exportable
             </p>
             <h3 className="mt-1.5 font-sans text-sm font-semibold text-ink">
-              Review, edit, and copy in seconds
+              Align, sign off, and export to PDF
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-              Switch between Client View and Developer View, edit any section, and copy your final
-              brief — with no account and no database storage.
+              Preview pages visually, track before-vs-after clarity diffs, share an expiring review
+              link for mutual sign-off, or download a branded PDF.
             </p>
           </div>
         </div>
 
         <div className="mt-8 flex items-center justify-center gap-2 text-xs text-ink-muted">
           <ShieldCheck className="h-4 w-4 text-brand-600" aria-hidden="true" />
-          <span>No sign-up needed. Your project details are processed privately and never stored.</span>
+          <span>
+            No sign-up needed. Private in your browser by default — opt in to save an expiring
+            review link only when you want to share.
+          </span>
         </div>
       </section>
     </div>

@@ -11,7 +11,10 @@ import {
   ChevronUp,
   Quote,
   CheckCircle2,
+  Palette,
 } from 'lucide-react';
+import { isDesignRelatedUnclear } from '../../data/visualStyles.js';
+import VisualStylePicker from '../VisualStylePicker.jsx';
 
 export default function UnclearSection({
   items,
@@ -23,6 +26,7 @@ export default function UnclearSection({
   regenerating = false,
 }) {
   const [expandedIds, setExpandedIds] = useState({});
+  const [stylePickerIds, setStylePickerIds] = useState({});
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState({});
   const [adding, setAdding] = useState(false);
@@ -190,6 +194,8 @@ export default function UnclearSection({
           {items.map((item) => {
             const isEditing = editingId === item.id;
             const isExpanded = Boolean(expandedIds[item.id]);
+            const showStylePicker = Boolean(stylePickerIds[item.id]);
+            const canPickVisualStyle = isDesignRelatedUnclear(item);
 
             return (
               <li
@@ -326,6 +332,22 @@ export default function UnclearSection({
                             </span>
                           )}
 
+                          {canPickVisualStyle && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStylePickerIds((prev) => ({
+                                  ...prev,
+                                  [item.id]: !prev[item.id],
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-100"
+                            >
+                              <Palette className="h-3.5 w-3.5" />
+                              {showStylePicker ? 'Hide visual styles' : 'Pick visual style'}
+                            </button>
+                          )}
+
                           {item.possibleInterpretations?.length > 0 && (
                             <button
                               type="button"
@@ -347,6 +369,20 @@ export default function UnclearSection({
                             </button>
                           )}
                         </div>
+
+                        {showStylePicker && canPickVisualStyle && (
+                          <div className="mt-3">
+                            <VisualStylePicker
+                              compact
+                              disabled={regenerating}
+                              selectedValue={item.answer || ''}
+                              heading={`Visual styles to clarify "${item.originalWording || item.title}"`}
+                              onSelect={(summary) => {
+                                onUpdate('unclearRequirements', item.id, { answer: summary });
+                              }}
+                            />
+                          </div>
+                        )}
 
                         {isExpanded && item.possibleInterpretations?.length > 0 && (
                           <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">

@@ -26,12 +26,13 @@ import {
 } from '../services/api.js';
 import { useBrief } from '../context/BriefContext.jsx';
 import LoadingProgress from '../components/LoadingProgress.jsx';
+import VisualStylePicker from '../components/VisualStylePicker.jsx';
 
 const TOTAL_STEPS = 7;
 
 export default function DiscoveryPage() {
   const navigate = useNavigate();
-  const { setBrief, setAnalyserInput, setViewMode, showToast } = useBrief();
+  const { startFreshBrief, setAnalyserInput, setViewMode, showToast } = useBrief();
 
   const [step, setStep] = useState(1);
   const [projectTypeId, setProjectTypeId] = useState('');
@@ -214,7 +215,7 @@ export default function DiscoveryPage() {
       // Sends through the EXACT SAME Requirement Analyser backend pipeline!
       setAnalyserInput(cleaned);
       const briefResult = await analyseProject(cleaned, 'discovery');
-      setBrief(briefResult);
+      startFreshBrief(briefResult);
       setViewMode('client');
       showToast('Your project brief is ready in Client View!', 'success');
       navigate('/studio');
@@ -840,6 +841,17 @@ export default function DiscoveryPage() {
                               </button>
                             );
                           })}
+                        </div>
+
+                        <div className="mt-3">
+                          <VisualStylePicker
+                            compact
+                            selectedValue={currentVal}
+                            heading={`Visual style previews for "${word}"`}
+                            onSelect={(summary) =>
+                              setVagueClarifications((prev) => ({ ...prev, [word]: summary }))
+                            }
+                          />
                         </div>
 
                         <input

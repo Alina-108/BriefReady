@@ -22,7 +22,8 @@ STRICT RULES:
 4. CLARIFICATION QUESTIONS: 4-6 polite, jargon-free questions directly resolving unclear/missing items. Priority: HIGH (core scope/cost/platform/architecture), MEDIUM (workflow/UX/content), LOW (minor visual preferences). Include 2-3 short exampleAnswers each.
 5. DELIVERABLES: 3-6 relevant deliverables named in plain, client-friendly terms (e.g., "Live Website", "Product Browsing Pages", "Contact Form" — NEVER developer jargon like "Website Source Code" or "Git Repository"; put engineering details in technicalNotes). Mark source "requested" ONLY with exact verbatim evidenceQuote; otherwise "suggested" with "".
 6. CONCISE & CLEAR: Keep EVERY explanation, note, and description to 1 crisp sentence (under 18 words). Put engineering notes in developerDetail/technicalNotes/technicalConsiderations (2-3 items). No duplicates. Include real contradictions (e.g., "quickly" vs complex scope) or leave contradictions as [].
-7. CLIENT CLARIFICATIONS: If the input includes "Additional clarifications answered by the client", promote those answered details into confirmedRequirements (using exact verbatim quotes copied from the answers), remove resolved ambiguities/missing items, update clarityLevel accordingly, and do NOT re-ask questions already answered.`;
+7. CLIENT CLARIFICATIONS: If the input includes "Additional clarifications answered by the client", promote those answered details into confirmedRequirements (using exact verbatim quotes copied from the answers), remove resolved ambiguities/missing items, update clarityLevel accordingly, and do NOT re-ask questions already answered.
+8. VISUAL PROJECT MAP (projectMap): Provide 3-6 concise pages/screens (name, 1-sentence purpose, 2-3 short keyElements, status: "confirmed" ONLY if directly supported by client text, otherwise "suggested") and 3-5 userFlow steps (from, to, short action) showing the main visitor journey.`;
 
 /**
  * Run the complete Requirement Analyser pipeline:
@@ -43,7 +44,7 @@ ${projectRequest}
     input: userPrompt,
     jsonSchema: geminiAnalysisJsonSchema,
     zodSchema: geminiAnalysisResponseSchema,
-    maxOutputTokens: 3072,
+    maxOutputTokens: 3600,
   });
 
   const verifiedBrief = verifyAndEnrichAnalysis(rawAnalysis, projectRequest);

@@ -12,7 +12,7 @@ export default function Footer() {
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5 text-ink-secondary">
             <ShieldCheck className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
-            No login required • Requests are never saved to a database
+            No login required • Private by default (opt-in expiring share links)
           </span>
           <span className="hidden sm:inline">•</span>
           <span>Built by Team ZAN</span>

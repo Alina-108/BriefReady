@@ -74,6 +74,27 @@ export const technicalConsiderationSchema = z.object({
   developerNote: z.string().trim().min(1),
 });
 
+export const projectMapPageSchema = z.object({
+  name: z.string().trim().min(1),
+  purpose: z.string().trim().min(1),
+  keyElements: z.array(z.string().trim().min(1)).default([]),
+  status: z.enum(['confirmed', 'suggested']).optional().default('suggested'),
+});
+
+export const projectMapFlowStepSchema = z.object({
+  from: z.string().trim().min(1),
+  to: z.string().trim().min(1),
+  action: z.string().trim().min(1),
+});
+
+export const projectMapSchema = z
+  .object({
+    pages: z.array(projectMapPageSchema).default([]),
+    userFlow: z.array(projectMapFlowStepSchema).default([]),
+  })
+  .optional()
+  .default({ pages: [], userFlow: [] });
+
 export const geminiAnalysisResponseSchema = z.object({
   projectTitle: z.string().trim().min(1),
   projectCategory: z.string().trim().min(1),
@@ -88,6 +109,7 @@ export const geminiAnalysisResponseSchema = z.object({
   assumptionsAndDecisions: z.array(assumptionOrDecisionSchema).default([]),
   contradictions: z.array(contradictionSchema).default([]),
   technicalConsiderations: z.array(technicalConsiderationSchema).default([]),
+  projectMap: projectMapSchema,
 });
 
 /**
@@ -319,6 +341,41 @@ export const geminiAnalysisJsonSchema = {
         required: ['topic', 'plainExplanation', 'developerNote'],
       },
     },
+    projectMap: {
+      type: 'object',
+      description:
+        'Visual sitemap and main user journey derived from the request so non-technical clients can see the pages and flow.',
+      properties: {
+        pages: {
+          type: 'array',
+          description: '3 to 6 concise screens/pages. Mark status confirmed ONLY if explicitly implied by client text; otherwise suggested.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              purpose: { type: 'string' },
+              keyElements: { type: 'array', items: { type: 'string' } },
+              status: { type: 'string', enum: ['confirmed', 'suggested'] },
+            },
+            required: ['name', 'purpose', 'keyElements', 'status'],
+          },
+        },
+        userFlow: {
+          type: 'array',
+          description: '3 to 5 sequential user journey steps connecting the pages.',
+          items: {
+            type: 'object',
+            properties: {
+              from: { type: 'string' },
+              to: { type: 'string' },
+              action: { type: 'string' },
+            },
+            required: ['from', 'to', 'action'],
+          },
+        },
+      },
+      required: ['pages', 'userFlow'],
+    },
   },
   required: [
     'projectTitle',
@@ -334,5 +391,6 @@ export const geminiAnalysisJsonSchema = {
     'assumptionsAndDecisions',
     'contradictions',
     'technicalConsiderations',
+    'projectMap',
   ],
 };

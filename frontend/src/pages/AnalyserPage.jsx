@@ -1,8 +1,22 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Sparkles, AlertCircle, RotateCcw, ArrowRight, FileText } from 'lucide-react';
+import {
+  Sparkles,
+  AlertCircle,
+  RotateCcw,
+  ArrowRight,
+  FileText,
+  Upload,
+  Globe,
+  Loader2,
+  CheckCircle2,
+} from 'lucide-react';
 import { useBrief } from '../context/BriefContext.jsx';
-import { analyseProject } from '../services/api.js';
+import {
+  analyseProject,
+  uploadRequirementDocument,
+  fetchReferenceUrl,
+} from '../services/api.js';
 import { EXAMPLE_REQUESTS } from '../data/exampleRequests.js';
 import LoadingProgress from '../components/LoadingProgress.jsx';
 import ExplainTooltip from '../components/ExplainTooltip.jsx';
@@ -12,9 +26,21 @@ const MAX_CHARS = 8000;
 
 export default function AnalyserPage() {
   const navigate = useNavigate();
-  const { analyserInput, setAnalyserInput, setBrief, setViewMode, showToast } = useBrief();
+  const fileInputRef = useRef(null);
+  const { analyserInput, setAnalyserInput, startFreshBrief, setViewMode, showToast } = useBrief();
+
+  const [inputMode, setInputMode] = useState('paste'); // 'paste' | 'document' | 'url'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Document upload state
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [uploadedDocMeta, setUploadedDocMeta] = useState(null);
+
+  // Reference URL state
+  const [refUrl, setRefUrl] = useState('');
+  const [fetchingUrl, setFetchingUrl] = useState(false);
+  const [fetchedUrlMeta, setFetchedUrlMeta] = useState(null);
 
   const trimmedLength = analyserInput.trim().length;
   const isTooShort = trimmedLength > 0 && trimmedLength < MIN_CHARS;
@@ -26,11 +52,13 @@ export default function AnalyserPage() {
 
     const cleaned = analyserInput.trim();
     if (!cleaned) {
-      setError('Please paste or type a project request before clicking Analyse.');
+      setError('Please paste a request, upload a document, or fetch a reference URL first.');
       return;
     }
     if (cleaned.length < MIN_CHARS) {
-      setError(`Please enter at least ${MIN_CHARS} characters so we have enough context to analyse.`);
+      setError(
+        `Please enter at least ${MIN_CHARS} characters so we have enough context to analyse.`
+      );
       return;
     }
     if (cleaned.length > MAX_CHARS) {
@@ -41,7 +69,7 @@ export default function AnalyserPage() {
     setLoading(true);
     try {
       const result = await analyseProject(cleaned, 'manual');
-      setBrief(result);
+      startFreshBrief(result);
       setViewMode('developer');
       showToast('Your project brief is ready in Developer View!', 'success');
       navigate('/studio');
@@ -55,14 +83,77 @@ export default function AnalyserPage() {
     }
   };
 
+  const handleFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setUploadingDoc(true);
+    try {
+      const data = await uploadRequirementDocument(file);
+      setUploadedDocMeta(data);
+      const marker = `--- Extracted from ${data.fileName} ---`;
+      const existing = analyserInput.trim();
+      if (existing.includes(marker) || existing === data.extractedText) {
+        showToast(`${data.fileName} is already loaded in the box below.`, 'success');
+      } else {
+        const nextText = existing
+          ? `${existing}\n\n${marker}\n${data.extractedText}`.slice(0, MAX_CHARS)
+          : data.extractedText;
+        setAnalyserInput(nextText);
+        showToast(`Extracted ${data.wordCount} words from ${data.fileName}!`, 'success');
+      }
+    } catch (err) {
+      setError(err?.message || 'Could not extract text from that document.');
+    } finally {
+      setUploadingDoc(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleFetchUrl = async () => {
+    const cleanedUrl = refUrl.trim();
+    if (!cleanedUrl) {
+      setError('Please enter a public website URL to inspect.');
+      return;
+    }
+    setError('');
+    setFetchingUrl(true);
+    try {
+      const data = await fetchReferenceUrl(cleanedUrl);
+      setFetchedUrlMeta(data);
+      const existing = analyserInput.trim();
+      if (existing.includes(data.url)) {
+        showToast('That reference website is already included below.', 'success');
+      } else {
+        const nextText = existing
+          ? `${existing}\n\n--- Reference Website Benchmark ---\n${data.extractedText}`.slice(
+              0,
+              MAX_CHARS
+            )
+          : `I want to build a project inspired by this reference website:\n\n${data.extractedText}`.slice(
+              0,
+              MAX_CHARS
+            );
+        setAnalyserInput(nextText);
+        showToast('Reference website details added to your request!', 'success');
+      }
+    } catch (err) {
+      setError(err?.message || 'Could not fetch that reference URL.');
+    } finally {
+      setFetchingUrl(false);
+    }
+  };
+
   const applyExample = (text) => {
     setAnalyserInput(text);
+    setUploadedDocMeta(null);
+    setFetchedUrlMeta(null);
     setError('');
   };
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-      {/* Clear 3-question orientation header */}
+      {/* Header */}
       <div className="max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
           Requirement Analyser
@@ -71,13 +162,13 @@ export default function AnalyserPage() {
           What is the project request?
         </h1>
         <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary sm:text-base">
-          Paste the message or description your client shared. Don&apos;t worry about grammar or
-          technical words. We&apos;ll organise everything for you.
+          Paste a client message, upload a PDF or Word brief, or pull benchmarks from a reference
+          website URL. We&apos;ll verify every detail and build your structured brief.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <span>
             <strong className="text-ink-secondary">What happens next:</strong> We check every
-            detail against the original wording and open your editable project brief.
+            detail against the original wording, map the screens, and open your editable brief.
           </span>
           <ExplainTooltip term="Evidence Verification" label="How does checking work?" />
         </div>
@@ -89,18 +180,174 @@ export default function AnalyserPage() {
           <LoadingProgress subtitle="This usually takes just a few seconds. Please keep this tab open." />
         ) : (
           <form onSubmit={handleSubmit} className="card p-5 sm:p-7" noValidate>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="project-request-input"
-                className="text-sm font-semibold text-ink"
+            {/* Multi-Source Input Tabs (Improvement 3) */}
+            <div
+              role="tablist"
+              aria-label="Input source"
+              className="mb-5 inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-surface p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inputMode === 'paste'}
+                onClick={() => setInputMode('paste')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  inputMode === 'paste'
+                    ? 'bg-white text-brand-700 shadow-sm'
+                    : 'text-ink-secondary hover:text-ink'
+                }`}
               >
-                Client message or project description
+                <FileText className="h-3.5 w-3.5" />
+                Paste Text
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inputMode === 'document'}
+                onClick={() => setInputMode('document')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  inputMode === 'document'
+                    ? 'bg-white text-brand-700 shadow-sm'
+                    : 'text-ink-secondary hover:text-ink'
+                }`}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Upload PDF / DOCX / TXT
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inputMode === 'url'}
+                onClick={() => setInputMode('url')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  inputMode === 'url'
+                    ? 'bg-white text-brand-700 shadow-sm'
+                    : 'text-ink-secondary hover:text-ink'
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" />
+                Reference Website URL
+              </button>
+            </div>
+
+            {/* Document Upload Zone */}
+            {inputMode === 'document' && (
+              <div className="mb-5 rounded-xl border border-dashed border-brand-300 bg-brand-50/30 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-ink">
+                      Upload a client document (.pdf, .docx, .txt, .md)
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      Up to 5 MB. Text is extracted directly into the box below so you can review or
+                      trim it before analysing.
+                    </p>
+                  </div>
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                      onChange={handleFileSelected}
+                      className="hidden"
+                      id="doc-upload-input"
+                    />
+                    <label
+                      htmlFor="doc-upload-input"
+                      className={`btn-secondary cursor-pointer px-4 py-2 text-xs ${
+                        uploadingDoc ? 'pointer-events-none opacity-60' : ''
+                      }`}
+                    >
+                      {uploadingDoc ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Extracting text...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-3.5 w-3.5" />
+                          Choose file
+                        </>
+                      )}
+                    </label>
+                  </div>
+                </div>
+
+                {uploadedDocMeta && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Loaded <strong>{uploadedDocMeta.fileName}</strong> ({uploadedDocMeta.wordCount}{' '}
+                      words
+                      {uploadedDocMeta.pageCount ? `, ${uploadedDocMeta.pageCount} pages` : ''})
+                      {uploadedDocMeta.truncated ? ' — trimmed to fit 8,000 char limit' : ''}.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Reference Website URL Fetcher */}
+            {inputMode === 'url' && (
+              <div className="mb-5 rounded-xl border border-brand-200 bg-brand-50/30 p-4">
+                <p className="text-sm font-semibold text-ink">
+                  Pull structure &amp; copy from a public reference website
+                </p>
+                <p className="mt-0.5 text-xs text-ink-secondary">
+                  Paste a site the client likes (e.g. a competitor or inspiration link). BriefReady
+                  extracts headings and page highlights into the box below.
+                </p>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="url"
+                    value={refUrl}
+                    onChange={(e) => setRefUrl(e.target.value)}
+                    placeholder="https://example.com"
+                    className="input-base bg-white py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={fetchingUrl || !refUrl.trim()}
+                    onClick={handleFetchUrl}
+                    className="btn-secondary shrink-0 px-4 py-2 text-xs"
+                  >
+                    {fetchingUrl ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Fetching...
+                      </>
+                    ) : (
+                      <>
+                        <Globe className="h-3.5 w-3.5" />
+                        Fetch reference
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {fetchedUrlMeta && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Added reference from <strong>{fetchedUrlMeta.title}</strong> (
+                      {fetchedUrlMeta.headings?.length || 0} sections detected).
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="project-request-input" className="text-sm font-semibold text-ink">
+                Client message or extracted project description
               </label>
               {analyserInput.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     setAnalyserInput('');
+                    setUploadedDocMeta(null);
+                    setFetchedUrlMeta(null);
                     setError('');
                   }}
                   className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink"
@@ -136,7 +383,7 @@ export default function AnalyserPage() {
                     Add {MIN_CHARS - trimmedLength} more characters so we can analyse it accurately.
                   </span>
                 ) : (
-                  'Tip: Even a single sentence works — BriefReady will tell you what is missing.'
+                  'Tip: You can combine pasted client notes with an uploaded PDF or reference website.'
                 )}
               </span>
               <span className={isTooLong ? 'font-semibold text-rose-600' : 'text-ink-muted'}>
@@ -160,7 +407,7 @@ export default function AnalyserPage() {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="submit"
-                disabled={loading || isTooLong}
+                disabled={loading || uploadingDoc || fetchingUrl || isTooLong}
                 className="btn-primary px-6 py-3 text-sm"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
